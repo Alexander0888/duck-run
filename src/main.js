@@ -1,6 +1,6 @@
 import './style.css'
 import { World } from './world.js'
-import { Run, STEP, RECOVER_SECONDS, DIVE_SECONDS } from './run.js'
+import { Run, STEP, RECOVER_SECONDS, DIVE_SECONDS, FLIGHT_SECONDS, REST_SECONDS } from './run.js'
 import { AudioTrack } from './sound.js'
 
 const $ = selector => document.querySelector(selector)
@@ -29,7 +29,8 @@ let mode = 'home', run = new Run(0), accumulator = 0, idleTime = 0
 let last = performance.now(), lastMetre = -1
 const held = new Map()
 const up = $('[data-action="up"]'), down = $('[data-action="down"]')
-const air = $('#oxygen')
+const oxygenMeter = $('#oxygen')
+const flightMeter = $('#flight')
 const distances = metres => Math.floor(metres).toLocaleString('ru-RU') + ' м'
 
 function record() {
@@ -51,7 +52,7 @@ function enter(next) {
   $('#popup').className = ''
   $('#popup').textContent = ''
   $('#wash').className = ''
-  air.hidden = true
+  flightMeter.hidden = oxygenMeter.hidden = true
   audio.active(mode === 'playing' && !muted)
   if (mode === 'paused' || mode === 'over') {
     $('#resultTitle').textContent = mode === 'paused' ? 'Пауза' : 'Забег окончен'
@@ -97,6 +98,14 @@ function start() {
   if (!muted) audio.play('start')
 }
 
+function showMeter(meter, label, seconds, limit, recovering) {
+  meter.classList.toggle('cooldown', recovering)
+  meter.querySelector('span').textContent = label
+  const fraction = seconds / limit
+  meter.querySelector('i').style.width = (recovering ? 1 - fraction : fraction) * 100 + '%'
+  meter.querySelector('b').textContent = String(Math.ceil(seconds * 10) / 10).replace('.', ',') + ' с'
+}
+
 function updateHUD() {
   const metres = Math.floor(run.distance)
   if (metres !== lastMetre) {
@@ -110,16 +119,21 @@ function updateHUD() {
   }
   all('#health svg').forEach((el, index) => el.classList.toggle('lost', index >= run.hearts))
   $('#health').setAttribute('aria-label', 'Осталось жизней ' + run.hearts)
-  up.disabled = run.swimming
-  down.disabled = !run.swimming || run.recovery > 0
-  air.hidden = !run.swimming
+  // An active dive or flight can be cancelled even while the other ability rests.
+  up.disabled = !run.dive && run.rest > 0
+  down.disabled = !run.flight && (!run.swimming || run.recovery > 0)
+  up.ariaLabel = run.dive ? 'Всплыть' : run.flight ? 'Завершить полёт' : 'Взлететь'
+  down.ariaLabel = run.flight ? 'Сесть' : run.dive ? 'Завершить нырок' : 'Нырнуть'
+  up.classList.toggle('exit-mode', !!run.dive)
+  down.classList.toggle('exit-mode', !!run.flight)
+  flightMeter.hidden = !run.flight && !run.rest
+  oxygenMeter.hidden = !run.swimming && !(run.overWater && run.recovery)
   $('#wash').classList.toggle('deep', !!run.dive)
-  if (run.swimming) {
-    const amount = run.recovery ? 1 - run.recovery / RECOVER_SECONDS : run.dive ? run.dive / DIVE_SECONDS : 1
-    air.classList.toggle('cooldown', !!run.recovery)
-    $('#oxygenText').textContent = run.recovery ? 'Вдох' : run.dive ? 'Кислород' : '↓ Нырнуть'
-    $('#oxygen i').style.width = (amount * 100) + '%'
-    $('#oxygen b').textContent = (Math.ceil((run.dive || run.recovery || DIVE_SECONDS) * 10) / 10).toLocaleString('ru-RU') + ' с'
+  if (run.flight) showMeter(flightMeter, '↓ Сесть', run.flight, FLIGHT_SECONDS, false)
+  else if (run.rest) showMeter(flightMeter, 'Отдых', run.rest, REST_SECONDS, true)
+  if (!oxygenMeter.hidden) {
+    if (run.recovery) showMeter(oxygenMeter, 'Вдох', run.recovery, RECOVER_SECONDS, true)
+    else showMeter(oxygenMeter, run.dive ? '↑ Всплыть' : '↓ Нырнуть', run.dive || DIVE_SECONDS, DIVE_SECONDS, false)
   }
 }
 
@@ -138,9 +152,9 @@ $('#sound').onclick = () => {
 
 const keys = { ArrowLeft: 'left', ArrowRight: 'right', ArrowDown: 'down', ArrowUp: 'up' }
 function press(id, action) {
-  if (mode !== 'playing' || held.has(id)) return
-  held.set(id, action)
-  run.action(action)
+  if (mode !== 'playing') return
+  if (action === 'left' || action === 'right') held.set(id, action)
+  else run.action(action)
 }
 window.addEventListener('keydown', event => {
   if (event.metaKey || event.ctrlKey || event.altKey) return

@@ -124,7 +124,11 @@ export class AudioTrack {
         notes[type].forEach((n, i) => this.note(hz(n), 0.49, 0.24, (type === 'over' ? 0.15 : 0.075) * i))
         break
       }
-      case 'jump': this.note(310, 0.28, 0.18, 0, 1030, 'triangle'); break
+      case 'takeoff':
+        this.note(310, 0.28, 0.18, 0, 1030, 'triangle')
+        this.rustle(980, 0.28, 0.105)
+        this.rustle(1250, 0.28, 0.075, 0.22)
+        break
       case 'land': this.rustle(480, 0.13, 0.13); break
       case 'bump': this.note(205, 0.25, 0.25, 0, 72, 'triangle'); break
       case 'rustle': this.rustle(2300, 0.38, 0.1); break

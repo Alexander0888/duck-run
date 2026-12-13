@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { Form, place, shadow } from './forms.js'
-import { blade, bush, fish, mangrove, palm } from './jungle.js'
+import { blade, bush, fish, mangrove, MANGROVE_OFFSET, palm } from './jungle.js'
 import { randomStream } from './course.js'
 
 const PI = Math.PI
@@ -227,7 +227,7 @@ export class Landscape {
       const swamps = new T.Group()
       for (const side of [-1, 1]) {
         for (let n = 0; n < 3; n++) {
-          place(swamps, roots.clone(), side * (5.26 + (i + n) % 2), 0, n * 3.4 - 3.6, 0.88 + n * 0.12)
+          place(swamps, roots.clone(), side * (MANGROVE_OFFSET + (i + n) % 2), 0, n * 3.4 - 3.6, 0.88 + n * 0.12)
         }
       }
       this.trees.push({ trees, swamps })

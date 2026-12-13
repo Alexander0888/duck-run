@@ -141,11 +141,14 @@ export function coffee() {
   return f.mesh()
 }
 
+// Keep the crowns outside the camera's line of sight at either edge of the lake.
+export const MANGROVE_OFFSET = 6.8
+
 export function mangrove() {
   const f = new Form()
   for (let i = 0; i < 8; i++) {
     const x = Math.cos(i * 2.4), z = Math.sin(i * 2.4)
-    f.rod(0x753d25, [x * 1.45, -0.28, z * 1.45], [x * 0.83, 1.12, z * 0.83], 0.09, 0.17)
+    f.rod(0x753d25, [x * 2.22, -0.28, z * 1.45], [x * 0.83, 1.12, z * 0.83], 0.09, 0.17)
     f.rod(0x864632, [x * 0.83, 1.12, z * 0.83], [0, 1.74, 0], 0.16, 0.194)
     f.cloud(i % 3 ? 0x187e43 : 0x4baa30, [x, 2.34, z], [1.2, 0.73, 1.18])
   }

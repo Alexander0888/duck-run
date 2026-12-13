@@ -9,7 +9,7 @@ function scenario(items = [], at = 8, lake = false) {
   run.course.lakes = lake ? [{ start: 0, end: 80 }] : []
   run.course.cursor = 500
   run.course.addRow(at, items)
-  run.swimming = lake
+  run.overWater = lake
   return run
 }
 function advance(run, seconds, direction = 0) {
@@ -62,38 +62,135 @@ test('leaving the lake surfaces automatically and starts recovery', () => {
 
 test('trunks and rocks deflect, hunter contact costs one heart', () => {
   for (const type of ['banana', 'cacao', 'rock', 'hunter']) {
-    const run = scenario([{ type, lane: 0, fired: true }])
+    const run = scenario([{ type, lane: 0, volley: { count: 3 } }])
     advance(run, 1.2)
     assert.ok(Math.abs(run.x) > 1)
     assert.equal(run.hearts, type === 'hunter' ? 2 : 3)
   }
 })
 
-test('jump clears both a rock and a shot but cannot clear a tree', () => {
-  for (const type of ['rock', 'banana']) {
-    const run = scenario([{ type, lane: 0 }], 4)
-    run.shots.push({ x: 0, at: 6, vx: 0, speed: 6 })
-    run.action('up')
-    advance(run, 1)
-    assert.equal(run.x === 0, type === 'rock')
-    assert.equal(run.hearts, 3)
-    assert.equal(run.y, 0)
+test('either vertical arrow surfaces immediately even while wings rest', () => {
+  for (const key of ['up', 'down']) {
+    const run = scenario([], 0, true)
+    run.rest = 4
+    run.action('down')
+    advance(run, 0.2)
+    run.action('left')
+    assert.ok(run.dive > 0)
+    run.action(key)
+    assert.equal(run.dive, 0)
+    assert.equal(run.recovery, 5)
+    assert.equal(run.flight, 0)
+    run.action('down')
+    assert.equal(run.dive, 0)
   }
 })
 
-test('ambushes fire only once and their shots can be dodged or dived under', () => {
+test('flight lasts five seconds and is followed by five seconds of rest', () => {
+  for (const lake of [false, true]) {
+    const run = scenario([], 0, lake)
+    run.action('up')
+    advance(run, 1)
+    assert.ok(run.y > 2.4 && !run.swimming)
+    advance(run, 4 - STEP, 1)
+    assert.ok(run.flight > 0 && run.x === LIMIT)
+    run.tick()
+    assert.equal(run.flight, 0)
+    assert.equal(run.rest, 5)
+    assert.equal(run.y, 0)
+    assert.equal(run.swimming, lake)
+    advance(run, 5 - STEP)
+    run.action('up')
+    assert.equal(run.flight, 0)
+    run.tick()
+    run.action('up')
+    assert.equal(run.flight, 5)
+  }
+})
+
+test('either vertical arrow lands early, without diving or waiting for oxygen', () => {
+  for (const key of ['up', 'down']) {
+    const run = scenario([], 0, true)
+    run.action('down')
+    run.action('up')
+    run.action('up')
+    assert.ok(run.flight && run.recovery)
+    advance(run, 0.5)
+    run.action(key)
+    assert.equal(run.flight, 0)
+    assert.equal(run.dive, 0)
+    assert.equal(run.rest, 5)
+    assert.equal(run.swimming, true)
+    run.action('up')
+    assert.equal(run.flight, 0)
+    advance(run, 4.5)
+    run.action('down')
+    assert.equal(run.dive, 5)
+  }
+})
+
+test('flight crosses both shores at full speed, landing on water halves speed', () => {
+  const run = scenario()
+  run.course.lakes = [{ start: 5, end: 16 }, { start: 22, end: 100 }]
+  run.action('up')
+  for (const overWater of [true, false, true]) {
+    advance(run, 1)
+    assert.equal(run.overWater, overWater)
+    assert.equal(run.swimming, false)
+    assert.equal(run.speed, run.runSpeed)
+    assert.ok(run.flight > 0)
+  }
+  run.action('down')
+  assert.equal(run.speed, run.runSpeed / 2)
+  run.action('down')
+  assert.equal(run.dive, 5)
+})
+
+test('flight clears rocks, hunters and shots but tree trunks still deflect', () => {
+  for (const type of ['rock', 'hunter', 'banana', 'cacao']) {
+    const run = scenario([{ type, lane: 0 }], 12)
+    run.shots.push({ x: 0, at: 6, vx: 0, speed: 6 })
+    run.action('up')
+    advance(run, 1.7)
+    assert.equal(run.x === 0, type === 'rock' || type === 'hunter')
+    assert.equal(run.hearts, 3)
+    assert.ok(run.y > 0)
+  }
+})
+
+test('all three hunter types fire three separate shots at normal and maximum speed', () => {
   for (const type of ['banana', 'hunter', 'mangrove']) {
-    const bank = type === 'mangrove'
-    for (const dodge of [false, true]) {
-      const run = scenario([{ type, lane: 1, ambush: type === 'banana' }], 12, bank)
-      run.tick()
-      assert.equal(run.shots.length, 1)
-      if (bank && dodge) run.action('down')
-      advance(run, 2, dodge && !bank ? -1 : 0)
-      assert.equal(run.hearts, dodge ? 3 : 2)
+    for (const start of [0, 10000]) {
+      const bank = type === 'mangrove'
+      const run = scenario([{ type, lane: 1, ambush: type === 'banana' }], start + 24)
+      run.distance = start
+      run.course.cursor = start + 500
+      run.course.lakes = bank ? [{ start, end: start + 80 }] : []
+      run.overWater = bank
+      const fired = []
+      run.notify = type => { if (type === 'shot') fired.push(run.time) }
+      if (bank) run.action('down')
+      else run.action('up')
+      advance(run, 4.8)
+      assert.equal(fired.length, 3)
+      assert.ok(fired[1] - fired[0] >= 0.3 && fired[2] - fired[1] >= 0.3)
+      assert.equal(run.hearts, 3)
       assert.equal(run.shots.length, 0)
     }
   }
+})
+
+test('shots keep their trajectory, later shots target the new position', () => {
+  const run = scenario([{ type: 'hunter', lane: 1 }], 17)
+  run.tick()
+  const first = run.shots[0]
+  const vx = first.vx
+  advance(run, 0.55, -1)
+  assert.equal(first.vx, vx)
+  assert.equal(run.shots.length, 2)
+  assert.ok(run.shots[1].vx < vx)
+  advance(run, 1.6, 1)
+  assert.ok(run.hearts > 0)
 })
 
 test('cacao shakes before falling, coffee heals once up to three hearts', () => {

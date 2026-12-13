@@ -4,6 +4,10 @@ export const LIMIT = 3.8
 export const STEP = 1 / 120
 export const DIVE_SECONDS = 5
 export const RECOVER_SECONDS = 5
+export const FLIGHT_SECONDS = 5
+export const REST_SECONDS = 5
+const FLIGHT_HEIGHT = 2.65
+export const SHOTS_PER_ENCOUNTER = 3
 export const radius = { rock: 1.18, banana: 0.92, cacao: 1.05, hunter: 0.91 }
 export const clamp = (value, lo, hi) => Math.max(lo, Math.min(hi, value))
 const approachZero = value => value < STEP + 1e-8 ? 0 : value - STEP
@@ -12,30 +16,50 @@ export class Run {
   constructor(seed, notify = () => {}) {
     this.course = new Course(seed)
     this.notify = notify
-    this.distance = this.time = this.x = this.y = this.vx = this.vy = 0
+    this.distance = this.time = this.x = this.vx = 0
     this.dive = this.recovery = this.flash = this.bounce = 0
-    this.swimming = false
+    this.flight = this.rest = 0
+    this.overWater = false
     this.hearts = 3
     this.shots = []
   }
 
+  get swimming() {
+    return this.overWater && !this.flight
+  }
+
+  get runSpeed() {
+    return 9 + 5 * (1 - Math.exp(-this.distance / 680))
+  }
+
   get speed() {
-    return (9 + 5 * (1 - Math.exp(-this.distance / 680))) * (this.swimming ? 0.5 : 1)
+    return this.runSpeed * (this.swimming ? 0.5 : 1)
+  }
+
+  get y() {
+    // Count takeoff and the automatic descent inside the five-second limit.
+    const t = Math.min(1, (FLIGHT_SECONDS - this.flight) / 0.27, this.flight / 0.22)
+    return FLIGHT_HEIGHT * t * t * (3 - 2 * t)
   }
 
   action(key) {
-    if (!this.hearts) return
-    if (key === 'up' && !this.swimming && !this.y && !this.vy) {
-      this.vy = 9.15
-      this.notify('jump')
+    if (!this.hearts || (key !== 'up' && key !== 'down')) return
+    // Exiting either mode always wins over starting a different one.
+    if (this.dive) return this.surface()
+    if (this.flight) return this.land()
+    if (key === 'up' && !this.rest) {
+      this.flight = FLIGHT_SECONDS
+      this.notify('takeoff')
+    } else if (key === 'down' && this.swimming && !this.recovery) {
+      this.dive = DIVE_SECONDS
+      this.notify('dive')
     }
-    if (key === 'down' && this.swimming && !this.recovery) {
-      if (this.dive) this.surface()
-      else {
-        this.dive = DIVE_SECONDS
-        this.notify('dive')
-      }
-    }
+  }
+
+  land() {
+    this.flight = 0
+    this.rest = REST_SECONDS
+    this.notify(this.overWater ? 'water' : 'land')
   }
 
   surface() {
@@ -81,14 +105,6 @@ export class Run {
       this.vx += (direction * (this.swimming ? 6.4 : 8.6) - this.vx) * (direction ? 0.18 : 0.32)
       this.x = clamp(this.x + this.vx * STEP, -LIMIT, LIMIT)
     }
-    if (this.vy || this.y) {
-      this.vy -= 22 * STEP
-      this.y += this.vy * STEP
-      if (this.y <= 0) {
-        this.y = this.vy = 0
-        this.notify('land')
-      }
-    }
   }
 
   tick(direction = 0) {
@@ -96,13 +112,17 @@ export class Run {
     this.time += STEP
     this.flash = approachZero(this.flash)
     this.recovery = approachZero(this.recovery)
+    this.rest = approachZero(this.rest)
     this.distance += this.speed * STEP
     this.course.extend(this.distance)
     const wet = this.course.inWater(this.distance)
-    if (wet !== this.swimming) {
-      this.swimming = wet
-      this.y = this.vy = 0
-      this.notify(wet ? 'water' : 'shore')
+    if (wet !== this.overWater) {
+      this.overWater = wet
+      if (!this.flight) this.notify(wet ? 'water' : 'shore')
+    }
+    if (this.flight) {
+      this.flight = approachZero(this.flight)
+      if (!this.flight) this.land()
     }
     if (this.dive) {
       this.dive = approachZero(this.dive)
@@ -125,8 +145,9 @@ export class Run {
           if (healed) this.hearts++
           this.notify('coffee', healed)
         }
-        const clearsRock = item.type === 'rock' && this.y > 0.94
-        if (ahead > -0.35 && !clearsRock && Math.abs(dx) < (radius[item.type] || 0)) {
+        const fliesOver = (item.type === 'rock' && this.y > 0.94) ||
+          (item.type === 'hunter' && this.y > 2.4)
+        if (ahead > -0.35 && !fliesOver && Math.abs(dx) < (radius[item.type] || 0)) {
           this.deflect(item, row.items)
           if (!this.hearts) return
         }
@@ -146,15 +167,23 @@ export class Run {
 
   hunter(item, ahead) {
     const bank = item.type === 'mangrove'
-    // No advance warning. A projectile keeps its original course after launch.
-    const sight = bank ? 12.5 : Math.max(15, this.speed * 1.25)
-    if (item.fired || ahead < 0 || ahead > sight || bank && !this.swimming) return
-    item.fired = this.time
+    if (ahead < 0.65) return
+    if (!item.volley) {
+      const sight = bank ? Math.max(12.5, this.speed * 1.4) : Math.max(17, this.speed * 1.8)
+      if (ahead > sight || (bank && !this.overWater)) return
+      // Keep all three shots inside this encounter, even at the maximum pace.
+      const interval = Math.min(bank ? 0.58 : 0.48, (ahead - 3.5) / (2 * this.runSpeed))
+      item.volley = { start: this.time, count: 0, interval: Math.max(0.15, interval) }
+    }
+    const volley = item.volley
+    if (volley.count >= SHOTS_PER_ENCOUNTER || this.time < volley.start + volley.count * volley.interval) return
+    volley.count++
+    // Each shot aims once. Moving after launch still lets the duck dodge it.
     const x = hunterX(item)
     const speed = bank ? 5 : 6
     const at = item.at - 0.65
     const t = (at - this.distance) / (this.speed + speed)
-    this.shots.push({ x, at, speed, vx: (this.x - x) / Math.max(0.1, t) })
+    this.shots.push({ x, at, speed, vx: (this.x - x) / Math.max(0.1, t), bank })
     this.notify('shot')
   }
 

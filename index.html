@@ -53,8 +53,15 @@
     <h1><img src="./logo.svg" alt="Утиный забег"></h1>
     <button class="primary" id="start"><svg><use href="#play"/></svg>Играть</button>
   </main>
-  <div id="oxygen" class="badge" hidden>
-    <span id="oxygenText"></span><div><i></i></div><b></b>
+  <div id="timers">
+    <div id="flight" class="meter badge" hidden>
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 21Q6 13 13 12Q22 11 29 4Q30 12 23 15L28 14Q26 20 19 21L23 22Q18 29 7 26Z" fill="#ffcf2f" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round"/></svg>
+      <span></span><div><i></i></div><b></b>
+    </div>
+    <div id="oxygen" class="meter badge" hidden>
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2C13 8 5 15 5 20a11 10 0 0 0 22 0C27 15 19 8 16 2Z" fill="#1bcaf3" stroke="currentColor" stroke-width="2.3"/><path d="M10 19Q9 23 13 25" fill="none" stroke="white" stroke-width="3" stroke-linecap="round"/></svg>
+      <span></span><div><i></i></div><b></b>
+    </div>
   </div>
   <div id="popup" role="status"></div>
   <div id="pad">
@@ -63,17 +70,17 @@
       <button class="round" data-action="right" aria-label="Вправо"><svg><use href="#arrow"/></svg></button>
     </div>
     <div>
-      <button class="round" data-action="down" aria-label="Нырнуть или всплыть"><svg><use href="#arrow"/></svg></button>
-      <button class="round" data-action="up" aria-label="Прыжок"><svg><use href="#arrow"/></svg></button>
+      <button class="round" data-action="down" aria-label="Нырнуть"><svg><use href="#arrow"/></svg></button>
+      <button class="round" data-action="up" aria-label="Взлететь"><svg><use href="#arrow"/></svg></button>
     </div>
   </div>
   <div id="overlay" hidden>
     <section id="guide" class="panel" hidden role="dialog" aria-modal="true" aria-labelledby="guideTitle">
       <h2 id="guideTitle">Как играть</h2>
       <div class="hint"><span><kbd>←</kbd><kbd>→</kbd></span><p>Зажми стрелку, чтобы свернуть. Утёнок бежит сам.</p></div>
-      <div class="hint"><span><kbd>↑</kbd></span><p>Перепрыгивай камни и пули. От камней и стволов отскакиваешь вбок.</p></div>
-      <div class="hint"><span><kbd>↓</kbd></span><p>На воде нырни на 5 секунд. Повторное нажатие поднимет тебя раньше. На восстановление нужно 5 секунд.</p></div>
-      <div class="hint"><span><svg><use href="#heart"/></svg></span><p>Избегай охотников, пуль и трясущихся какао-бобов. Кофейное дерево вернёт одно сердце.</p></div>
+      <div class="hint"><span><kbd>↑</kbd></span><p>Лети над сушей и водой до 5 секунд. Нажми ↓ или ↑, чтобы сесть. Крыльям нужно 5 секунд отдыха.</p></div>
+      <div class="hint"><span><kbd>↓</kbd></span><p>Нырни на срок до 5 секунд. Нажми ↑ или ↓, чтобы всплыть. Новый нырок доступен через 5 секунд.</p></div>
+      <div class="hint"><span><svg><use href="#heart"/></svg></span><p>Охотники стреляют трижды. Уворачивайся от пуль и падающих бобов. Кофейное дерево вернёт одно сердце.</p></div>
       <button class="primary" id="gotIt">Понятно</button>
     </section>
     <section id="result" class="panel" hidden role="dialog" aria-modal="true" aria-labelledby="resultTitle">

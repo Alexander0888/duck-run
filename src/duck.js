@@ -61,23 +61,24 @@ export class Duck extends T.Group {
 
   pose(time, run, home) {
     const wet = !home && run.swimming
-    const jumping = !home && run.y > 0
-    const phase = time * (home ? 4.6 : wet ? 5.8 : 15 + run.speed * 0.5)
+    const flying = !home && run.flight > 0
+    const phase = time * (home ? 4.6 : wet ? 5.8 : flying ? 18 : 15 + run.speed * 0.5)
     const stride = Math.sin(phase)
     const lean = home ? 0 : run.vx * 0.019
     this.turn.rotation.y = home ? 0.32 + 0.05 * Math.sin(time * 1.35) : Math.PI - lean * 1.8
     this.turn.rotation.z = lean + (home ? 0.055 : 0.033) * stride + run.bounce * 1.5
-    this.body.position.y = Math.abs(stride) * (home ? 0.052 : wet ? 0.045 : 0.095)
-    this.body.rotation.x = home ? 0 : wet ? 0.065 : jumping ? run.vy * -0.041 : 0.13
+    this.body.position.y = flying ? -0.065 * Math.cos(phase) : Math.abs(stride) * (home ? 0.052 : wet ? 0.045 : 0.095)
+    this.body.rotation.x = home ? 0 : wet ? 0.065 : flying ? 0.39 + 0.034 * stride : 0.13
     this.head.rotation.set(home ? -0.058 : -0.082, home ? -0.14 : 0.05 * stride, home ? -0.086 + 0.045 * stride : 0.026 * stride)
     const blink = (time + 0.75) % 3.7
     for (let i = 0; i < 2; i++) {
       const side = i ? 1 : -1
       this.eyes[i].scale.y = blink < 0.14 ? 0.1 + 0.9 * Math.abs(blink / 0.07 - 1) : 1
-      this.wings[i].rotation.z = side * (jumping ? 1.45 + stride * 0.38 :
+      this.wings[i].scale.set(1, flying ? 1.95 : 1, flying ? 1.32 : 1)
+      this.wings[i].rotation.z = side * (flying ? 1.47 + stride * 0.84 :
         home ? 1.06 + Math.sin(time * 5.6) * 0.2 : wet ? 0.35 : 0.52 + side * stride * 0.28)
-      this.wings[i].rotation.x = wet ? side * stride * 0.8 : 0.1
-      this.feet[i].rotation.x = jumping ? 0.85 : wet ? 1.06 + side * stride * 0.3 :
+      this.wings[i].rotation.x = flying ? -0.32 : wet ? side * stride * 0.8 : 0.1
+      this.feet[i].rotation.x = flying ? 1.3 : wet ? 1.06 + side * stride * 0.3 :
         side * (home ? 0.78 * Math.sin(time * 2.3 + 1.25) : 0.99 * stride)
       this.ribbons[i].rotation.set(0.28 + 0.24 * Math.sin(phase * 0.8 + i), home ? -0.3 + i * 0.34 : 0.2 + i * 0.46, i * 0.45)
     }

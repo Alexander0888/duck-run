@@ -4,7 +4,7 @@ import { Landscape } from './landscape.js'
 import { Duck } from './duck.js'
 import { LANE } from './course.js'
 import { clamp, hunterX } from './run.js'
-import { boulder, cacao, coffee, hunter, mangrove, palm, pod } from './jungle.js'
+import { boulder, cacao, coffee, hunter, mangrove, MANGROVE_OFFSET, palm, pod } from './jungle.js'
 
 function heart() {
   const path = new T.Shape()
@@ -55,9 +55,9 @@ class Actors {
         if (z < -65 || z > 3.6) continue
         const scale = clamp((3.6 - z) / 2.4, 0, 1)
         for (const item of row.items) {
-          const { type, lane, collected, dropLane, fired } = item
+          const { type, lane, collected, dropLane, volley } = item
           const bank = type === 'mangrove'
-          const x = lane * (bank ? 5.68 : LANE)
+          const x = lane * (bank ? MANGROVE_OFFSET : LANE)
           if (!collected) {
             if (!bank) this.add('shade', x, 0.024, z, scale)
             const thing = this.add(type, x, 0, z, scale)
@@ -73,9 +73,9 @@ class Actors {
             const pod = this.add('bean', dropLane * LANE + shake * 0.15, item.height ?? 4.55, z, 1.12)
             pod.rotation.z = shake * 0.32
           }
-          if ((item.ambush || bank) && fired) {
-            const age = time - fired
-            const amount = Math.min(1, age * 9) * clamp(Math.min((1.83 - age) * 4, (-z - 1.2) * 0.67), 0, 1)
+          if ((item.ambush || bank) && volley) {
+            const age = time - volley.start
+            const amount = Math.min(1, age * 9) * clamp((-z - 1.2) * 0.67, 0, 1)
             if (amount > 0) {
               const xx = T.MathUtils.lerp(x, hunterX(item), amount)
               const ambush = this.add('hunter', xx, Math.sin(amount * Math.PI) * 0.32, z - 0.74 + amount * 1.08, scale * Math.min(1, amount * 3))
@@ -85,7 +85,7 @@ class Actors {
         }
       }
       for (const shot of run.shots) {
-        const bullet = this.add('projectile', shot.x, run.swimming ? 0.59 : 0.87, run.distance - shot.at)
+        const bullet = this.add('projectile', shot.x, shot.bank ? 0.59 : 0.87, run.distance - shot.at)
         bullet.rotation.y = Math.atan2(shot.vx, shot.speed)
       }
     }
@@ -122,7 +122,7 @@ export class World {
     this.duck = place(scene, new Duck())
     this.shade = shadow(scene, 0, 0, 1.78, 1.62)
     this.actors = new Actors(scene)
-    this.depth = this.camX = 0
+    this.depth = this.camX = this.altitude = 0
     this.dust = []
     const grain = new Form().cloud(0xffffff, [0, 0, 0], [1, 1, 1]).mesh()
     grain.castShadow = false
@@ -141,6 +141,7 @@ export class World {
     const camera = this.camera
     const portrait = clamp((1.32 - camera.aspect) / 0.83, 0, 1)
     this.depth = run.swimming ? T.MathUtils.damp(this.depth, run.dive ? 1 : 0, 14, dt) : 0
+    this.altitude = home ? 0 : T.MathUtils.damp(this.altitude, run.y, 24, dt)
     this.camX = home ? 0 : T.MathUtils.damp(this.camX, run.x * (0.33 + portrait * 0.35), 9, dt)
     const depth = home ? 0 : this.depth
     if (home) {
@@ -148,24 +149,24 @@ export class World {
       camera.rotation.x = -0.082 + portrait * 0.008
       camera.fov = 47
     } else {
-      camera.position.set(this.camX, 4.56 + portrait * 0.93 + run.y * 0.092 - depth * 1.34, 7.49 + portrait * 2.26)
-      camera.rotation.x = -0.285 + portrait * 0.073
+      camera.position.set(this.camX, 4.56 + portrait * 0.93 + this.altitude * 0.55 - depth * 1.34, 7.49 + portrait * 2.26)
+      camera.rotation.x = -0.285 + portrait * 0.073 - this.altitude * 0.014
       camera.fov = 54 + portrait * 10
     }
     camera.updateProjectionMatrix()
     const wet = !home && run.swimming
-    this.duck.position.set(home ? 0 : run.x, home ? 0 : run.y - (wet ? 0.55 : 0) - depth * 1.67, 0)
+    this.duck.position.set(home ? 0 : run.x, this.altitude - (wet ? 0.55 : 0) - depth * 1.67, 0)
     const s = home ? 1 : 0.763 + portrait * 0.104
     this.duck.scale.setScalar(s)
     this.duck.visible = home || !run.hearts || !run.flash || Math.cos(run.flash * 31) < 0.72
     this.duck.pose(time, run, home)
     this.shade.visible = !home && !wet
     this.shade.position.x = run.x
-    this.shade.material.opacity = 0.41 - run.y * 0.12
+    this.shade.material.opacity = 0.41 - this.altitude * 0.07
     this.landscape.draw(run, time, home, depth)
     this.actors.draw(run, time, home)
     this.dust.forEach((m, i) => {
-      m.visible = !home && (wet || (!run.y && i < 13))
+      m.visible = !home && !run.flight && (wet || i < 13)
       if (!m.visible) return
       const q = (time * (wet ? 1.4 : 2.5) + i * 0.31235) % 1
       const side = i % 2 ? -1 : 1
