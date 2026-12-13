@@ -45,9 +45,9 @@ export class Run {
   }
 
   hit(source) {
-    if (this.dive || this.flash || !this.hearts) return
+    if (this.dive || !this.hearts) return
     this.hearts--
-    this.flash = 1.2
+    this.flash = 0.61
     this.notify('hit', source)
     if (!this.hearts) this.notify('over', source)
   }
@@ -61,7 +61,11 @@ export class Run {
     const blocked = x => Math.abs(x) > LIMIT || items.some(other =>
       other !== item && Math.abs(x - other.lane * LANE) < (radius[other.type] || 0))
     if (blocked(center + side * (width + 0.3))) side *= -1
-    if (item.type === 'hunter') this.hit('hunter')
+    if (item.type === 'hunter' && !item.touched) {
+      item.touched = true
+      this.hit('hunter')
+      if (!this.hearts) return
+    }
     this.bounceFrom = this.x
     this.bounceTo = clamp(center + side * (width + 0.36), -LIMIT, LIMIT)
     this.bounce = 0.18
@@ -112,6 +116,7 @@ export class Run {
       for (const item of row.items) {
         if (item.type === 'hunter' || item.type === 'mangrove' || item.ambush) this.hunter(item, ahead)
         if (item.dropLane !== undefined) this.cacao(item, ahead)
+        if (!this.hearts) return
         if (Math.abs(ahead) > 1.08 || this.bounce) continue
         const dx = this.x - item.lane * LANE
         if (item.type === 'coffee' && !item.collected && Math.abs(dx) < 1.22 && this.y < 1.35) {
@@ -120,8 +125,10 @@ export class Run {
           if (healed) this.hearts++
           this.notify('coffee', healed)
         }
-        if (Math.abs(dx) < radius[item.type] && !(item.type === 'rock' && this.y > 0.94)) {
-          if (ahead > -0.35) this.deflect(item, row.items)
+        const clearsRock = item.type === 'rock' && this.y > 0.94
+        if (ahead > -0.35 && !clearsRock && Math.abs(dx) < (radius[item.type] || 0)) {
+          this.deflect(item, row.items)
+          if (!this.hearts) return
         }
       }
     }
@@ -169,7 +176,7 @@ export class Run {
 }
 
 export function hunterX(item) {
-  if (item.type === 'mangrove') return item.lane * 4.65
+  if (item.type === 'mangrove') return item.lane * 4.05
   if (item.ambush) return item.lane * LANE + (item.lane === 1 ? -1.02 : 1.02)
   return item.lane * LANE
 }

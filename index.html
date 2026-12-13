@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#199eca">
+  <title>Утиный забег</title>
+  <link rel="icon" type="image/svg+xml" href="./duck.svg">
+</head>
+<body data-mode="home">
+<canvas id="world" aria-label="Тропическая полоса препятствий"></canvas>
+<div id="wash"></div>
+<svg aria-hidden="true" width="0" height="0" class="symbols" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="gold" x2="0" y2="100%"><stop stop-color="#fff484"/><stop offset=".52" stop-color="#ffca20"/><stop offset="1" stop-color="#ff941c"/></linearGradient>
+    <linearGradient id="red" x2="0" y2="100%"><stop stop-color="#ff6a78"/><stop offset=".5" stop-color="#ff2d49"/><stop offset="1" stop-color="#cf1243"/></linearGradient>
+    <symbol id="trophy" viewBox="0 0 40 40">
+      <g stroke="#793911" stroke-width="2.1" stroke-linejoin="round">
+        <path d="M12 8H2q0 14 14 14M28 8h10q0 14-14 14" fill="none" stroke-width="5"/>
+        <path d="M12 8H2q0 14 14 14M28 8h10q0 14-14 14" fill="none" stroke="#ffcb20" stroke-width="3"/>
+        <path d="M9 4h22q0 17-8 20v6l7 3v3H10v-3l7-3v-6Q9 21 9 4Z" fill="url(#gold)"/>
+        <path d="M9 4h22" stroke="#fff39d" stroke-linecap="round"/>
+      </g>
+      <path fill="#fff9c8" d="m20 7 2.2 4.1 4.6.7-3.4 3.1.8 4.4-4.2-2-4.1 2 .8-4.4-3.4-3.1 4.6-.7Z"/>
+    </symbol>
+    <symbol id="heart" viewBox="0 0 36 34">
+      <path d="M18 31 Q2 20 2 11C2 2 13-1 18 7C23-1 34 2 34 11Q34 20 18 31Z" fill="url(#red)" stroke="#731837" stroke-width="2.2" stroke-linejoin="round"/>
+      <path d="M7 12q0-5 5-5" fill="none" stroke="white" stroke-width="3" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="play" viewBox="0 0 32 32"><path d="M6 5Q6 1 10 3L28 14Q31 16 28 18L10 29Q6 31 6 27Z" fill="currentColor"/></symbol>
+    <symbol id="volume" viewBox="0 0 32 32" stroke="currentColor" stroke-width="3.2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4 12h5l7-6v20l-7-6H4Z" fill="currentColor"/><path d="M21 11q4 5 0 10M25 7q8 9 0 18"/>
+    </symbol>
+    <symbol id="mute" viewBox="0 0 32 32" stroke="currentColor" stroke-width="3.2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4 12h5l7-6v20l-7-6H4Z" fill="currentColor"/><path d="m22 13 6 6m0-6-6 6"/>
+    </symbol>
+    <symbol id="pause" viewBox="0 0 32 32"><path d="M10.5 7v18M21.5 7v18" fill="none" stroke="currentColor" stroke-width="6.7" stroke-linecap="round"/></symbol>
+    <symbol id="arrow" viewBox="0 0 32 32"><path d="M16 27V5M5 16 16 5l11 11" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  </defs>
+</svg>
+<div id="ui">
+  <header>
+    <div id="record" class="badge"><svg><use href="#trophy"/></svg><div><span>Рекорд</span><b class="best">0 м</b></div></div>
+    <div id="health" class="badge" aria-label="Жизни"><svg><use href="#heart"/></svg><svg><use href="#heart"/></svg><svg><use href="#heart"/></svg></div>
+    <div id="distance">0 м</div>
+    <div class="actions">
+      <button class="round" id="sound" aria-label="Выключить звук"><svg><use href="#volume"/></svg></button>
+      <button class="round" id="help" aria-label="Как играть">?</button>
+      <button class="round" id="pauseButton" aria-label="Пауза"><svg><use href="#pause"/></svg></button>
+    </div>
+  </header>
+  <main id="home">
+    <h1><img src="./logo.svg" alt="Утиный забег"></h1>
+    <button class="primary" id="start"><svg><use href="#play"/></svg>Играть</button>
+  </main>
+  <div id="oxygen" class="badge" hidden>
+    <span id="oxygenText"></span><div><i></i></div><b></b>
+  </div>
+  <div id="popup" role="status"></div>
+  <div id="pad">
+    <div>
+      <button class="round" data-action="left" aria-label="Влево"><svg><use href="#arrow"/></svg></button>
+      <button class="round" data-action="right" aria-label="Вправо"><svg><use href="#arrow"/></svg></button>
+    </div>
+    <div>
+      <button class="round" data-action="down" aria-label="Нырнуть или всплыть"><svg><use href="#arrow"/></svg></button>
+      <button class="round" data-action="up" aria-label="Прыжок"><svg><use href="#arrow"/></svg></button>
+    </div>
+  </div>
+  <div id="overlay" hidden>
+    <section id="guide" class="panel" hidden role="dialog" aria-modal="true" aria-labelledby="guideTitle">
+      <h2 id="guideTitle">Как играть</h2>
+      <div class="hint"><span><kbd>←</kbd><kbd>→</kbd></span><p>Зажми стрелку, чтобы свернуть. Утёнок бежит сам.</p></div>
+      <div class="hint"><span><kbd>↑</kbd></span><p>Перепрыгивай камни и пули. От камней и стволов отскакиваешь вбок.</p></div>
+      <div class="hint"><span><kbd>↓</kbd></span><p>На воде нырни на 5 секунд. Повторное нажатие поднимет тебя раньше. На восстановление нужно 5 секунд.</p></div>
+      <div class="hint"><span><svg><use href="#heart"/></svg></span><p>Избегай охотников, пуль и трясущихся какао-бобов. Кофейное дерево вернёт одно сердце.</p></div>
+      <button class="primary" id="gotIt">Понятно</button>
+    </section>
+    <section id="result" class="panel" hidden role="dialog" aria-modal="true" aria-labelledby="resultTitle">
+      <h2 id="resultTitle"></h2>
+      <div class="meters"></div>
+      <div class="high"><svg><use href="#trophy"/></svg> Рекорд <b class="best">0 м</b></div>
+      <button class="primary" id="again"></button>
+      <button class="secondary" id="exit">В меню</button>
+    </section>
+  </div>
+  <div id="error" class="panel" hidden>Для запуска игры нужен браузер с поддержкой WebGL 2. Проверьте, включено ли аппаратное ускорение, и обновите страницу.</div>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
