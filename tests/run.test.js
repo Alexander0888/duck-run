@@ -126,6 +126,7 @@ test('long courses keep memory bounded, open a path and vary land patterns', () 
   for (let seed = 1; seed <= 10; seed++) {
     const course = new Course(seed)
     const patterns = new Set()
+    const recent = []
     let last = 0
     for (let d = 0; d < 10000; d += 10) {
       course.extend(d)
@@ -135,9 +136,44 @@ test('long courses keep memory bounded, open a path and vary land patterns', () 
         last = row.at
         assert.ok(row.items.length < 3)
         if (course.inWater(row.at)) assert.equal(row.items[0].type, 'mangrove')
-        else patterns.add(row.items.map(i => i.type + i.lane).join('/'))
+        else {
+          const blocked = row.items.filter(item => item.type !== 'coffee')
+            .flatMap(item => [item.lane, item.dropLane])
+          assert.ok([-1, 0, 1].some(lane => !blocked.includes(lane)))
+          const key = row.items.map(i => i.type + i.lane).sort().join('/')
+          assert.ok(!recent.includes(key), 'repeated land pattern ' + key)
+          patterns.add(key)
+          recent.push(key)
+          if (recent.length > 6) recent.shift()
+        }
       }
     }
     assert.ok(patterns.size > 25)
+  }
+})
+
+test('each projectile costs exactly one heart, including rapid consecutive hits', () => {
+  const run = scenario()
+  run.shots = [3, 7].map(at => ({ at, x: 0, vx: 0, speed: 6 }))
+  advance(run, 0.75)
+  assert.equal(run.hearts, 1)
+  assert.equal(run.shots.length, 0)
+})
+
+test('one coffee plant can only replace one missing heart', () => {
+  const run = scenario([{ type: 'coffee', lane: 0 }], 5)
+  run.hearts = 1
+  advance(run, 1)
+  assert.equal(run.hearts, 2)
+  assert.equal(run.x, 0)
+})
+
+test('trunks at the track edges always deflect back inside', () => {
+  for (const lane of [-1, 1]) {
+    const run = scenario([{ type: 'cacao', lane }], 5)
+    run.x = LIMIT * lane
+    advance(run, 0.7)
+    assert.ok(Math.abs(run.x) < LANE)
+    assert.equal(run.hearts, 3)
   }
 })
